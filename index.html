@@ -1,0 +1,1549 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tute por Parejas - Reglas Avanzadas</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js">
+  </script>
+  <style>
+    /* ... (mismo CSS que antes) ... */
+    :root {
+      --bg-wood: #2c1a0e;
+      --table-felt: #1a4a2e;
+      --table-felt-dark: #0e2e1c;
+      --accent-gold: #f39c12;
+      --accent-green: #27ae60;
+      --text-light: #f8f9fa;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background-color: var(--bg-wood);
+      background-image: radial-gradient(circle, #3d2314 0%, #1a0f08 100%);
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      color: var(--text-light);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+
+    #header-bar {
+      width: 92vw;
+      max-width: 900px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.65);
+      padding: 10px 20px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      margin-bottom: 10px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    .team-score {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 80px;
+    }
+    .score-title { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #aaa; }
+    .score-val { font-size: 20px; font-weight: bold; color: var(--accent-gold); }
+    .global-games { font-size: 11px; color: #2ecc71; margin-top: 2px; }
+    .set-progress { font-size: 10px; color: #aaa; margin-top: 2px; }
+
+    #trump-indicator {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 5px 15px;
+      border-radius: 20px;
+      font-weight: bold;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+
+    #table {
+      position: relative;
+      width: 92vw;
+      max-width: 900px;
+      height: 72vh;
+      max-height: 620px;
+      background: radial-gradient(circle, var(--table-felt) 0%, var(--table-felt-dark) 100%);
+      border: 14px solid #4a2d18;
+      border-radius: 40px;
+      box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8), 0 15px 35px rgba(0, 0, 0, 0.7);
+    }
+
+    .player-zone {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+    .player-label {
+      background: rgba(0, 0, 0, 0.75);
+      padding: 4px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: bold;
+      letter-spacing: 0.5px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      margin: 4px;
+      white-space: nowrap;
+    }
+    .player-label.active-turn {
+      border-color: var(--accent-gold);
+      box-shadow: 0 0 12px var(--accent-gold);
+      color: var(--accent-gold);
+    }
+    .player-label.first-player {
+      border-color: #3498db;
+      box-shadow: 0 0 12px #3498db;
+      color: #3498db;
+    }
+
+    #zone-south { bottom: 10px; left: 50%; transform: translateX(-50%); }
+    #zone-north { top: 10px; left: 50%; transform: translateX(-50%); }
+    #zone-west { left: 15px; top: 50%; transform: translateY(-50%); }
+    #zone-east { right: 15px; top: 50%; transform: translateY(-50%); }
+
+    .hand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    #hand-south { height: 110px; }
+    #hand-north, #hand-west, #hand-east { height: 70px; }
+
+    .card {
+      width: 68px;
+      height: 102px;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      border-radius: 6px;
+      box-shadow: 2px 5px 10px rgba(0, 0, 0, 0.5);
+      position: absolute;
+      cursor: default;
+      transition: transform 0.2s ease, filter 0.2s ease;
+      user-select: none;
+      background-color: white;
+    }
+
+    .card.playable {
+      cursor: pointer;
+      filter: drop-shadow(0 0 8px rgba(243, 156, 18, 0.95));
+    }
+    .card.playable:hover {
+      transform: translateY(-18px) scale(1.08) !important;
+      z-index: 100 !important;
+    }
+    .card.disabled {
+      filter: brightness(0.5) grayscale(0.4);
+      cursor: not-allowed;
+    }
+
+    .card-back {
+      background: linear-gradient(135deg, #a71d1d 0%, #630909 100%) !important;
+      border: 2px solid #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .card-back::after {
+      content: '🂠';
+      font-size: 32px;
+      color: rgba(255, 255, 255, 0.25);
+    }
+
+    .card-fallback {
+      background: white !important;
+      color: #222;
+      border: 1px solid #ccc;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 5px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    .card-fallback.rojo { color: #c0392b; }
+
+    #trump-area {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 15;
+    }
+
+    .trump-title-tag {
+      font-size: 11px;
+      font-weight: bold;
+      color: var(--accent-gold);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      background: rgba(0, 0, 0, 0.7);
+      padding: 3px 8px;
+      border-radius: 8px;
+      border: 1px solid rgba(243, 156, 18, 0.4);
+    }
+
+    #trump-card-display {
+      position: relative;
+      width: 68px;
+      height: 102px;
+    }
+
+    #trick-area {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 220px;
+      height: 220px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.15);
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+    }
+
+    #announcements {
+      position: absolute;
+      top: 28%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      z-index: 200;
+      text-align: center;
+      width: 100%;
+    }
+    .banner {
+      display: inline-block;
+      background: linear-gradient(135deg, #f1c40f 0%, #e67e22 100%);
+      color: #111;
+      font-weight: 900;
+      font-size: 20px;
+      padding: 10px 25px;
+      border-radius: 30px;
+      box-shadow: 0 5px 25px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      transform: scale(0.5);
+      border: 2px solid #fff;
+    }
+
+    #historial-bazas {
+      position: absolute;
+      bottom: 10px;
+      right: 10px;
+      background: rgba(0, 0, 0, 0.75);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 11px;
+      max-height: 130px;
+      overflow-y: auto;
+      width: 160px;
+      z-index: 20;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    #historial-bazas::-webkit-scrollbar { width: 4px; }
+    #historial-bazas::-webkit-scrollbar-thumb { background: var(--accent-gold); border-radius: 2px; }
+    .historial-entry { padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); font-size: 10px; }
+
+    #controls {
+      margin-top: 10px;
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      justify-content: center;
+    }
+    .btn {
+      padding: 10px 24px;
+      font-size: 15px;
+      font-weight: bold;
+      background: linear-gradient(135deg, #f39c12 0%, #d35400 100%);
+      color: white;
+      border: none;
+      border-radius: 25px;
+      cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+      transition: all 0.2s;
+    }
+    .btn-green { background: linear-gradient(135deg, #27ae60 0%, #1e824c 100%); }
+    .btn-blue { background: linear-gradient(135deg, #3498db 0%, #2471a3 100%); }
+    .btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+    .btn:active { transform: scale(0.98); }
+
+    #game-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; width: 100vw; height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+    }
+    .modal-box {
+      background: #2c1a0e;
+      border: 3px solid var(--accent-gold);
+      padding: 25px 35px;
+      border-radius: 20px;
+      text-align: center;
+      max-width: 500px;
+      width: 90%;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .modal-box h2 { color: var(--accent-gold); margin-bottom: 15px; font-size: 24px; }
+    .score-table { width: 100%; margin: 15px 0; border-collapse: collapse; font-size: 15px; }
+    .score-table th, .score-table td { padding: 8px; border-bottom: 1px solid rgba(255,255,255,0.1); text-align: center; }
+    .score-table th { color: var(--accent-gold); }
+    .modal-buttons { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+
+    #stats-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100vw; height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 350;
+      align-items: center;
+      justify-content: center;
+    }
+    .stats-box {
+      background: #2c1a0e;
+      border: 3px solid var(--accent-gold);
+      padding: 25px 35px;
+      border-radius: 20px;
+      text-align: left;
+      max-width: 500px;
+      width: 90%;
+      max-height: 80vh;
+      overflow-y: auto;
+    }
+    .stats-box h2 { color: var(--accent-gold); text-align: center; margin-bottom: 15px; }
+    .stat-item { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.1); display: flex; justify-content: space-between; }
+
+    /* Debug panel */
+    #debug-panel {
+      position: fixed;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.8);
+      color: #0f0;
+      font-family: monospace;
+      font-size: 11px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      max-width: 300px;
+      max-height: 150px;
+      overflow-y: auto;
+      z-index: 999;
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      #header-bar { flex-direction: column; gap: 5px; padding: 8px 10px; }
+      .card { width: 48px; height: 72px; }
+      #hand-south { height: 80px; }
+      #hand-north, #hand-west, #hand-east { height: 50px; }
+      #hand-south .card { margin-left: -18px !important; }
+      #hand-north .card, #hand-west .card, #hand-east .card { margin-left: -32px !important; }
+      #trump-card-display { width: 48px; height: 72px; }
+      #trick-area { width: 160px; height: 160px; }
+      .banner { font-size: 14px; padding: 6px 15px; }
+      .btn { padding: 6px 14px; font-size: 12px; }
+      .score-val { font-size: 16px; }
+      .player-label { font-size: 10px; padding: 2px 8px; }
+      #historial-bazas { width: 120px; font-size: 9px; max-height: 100px; }
+    }
+
+    @media (max-width: 480px) {
+      .card { width: 38px; height: 57px; }
+      #hand-south { height: 65px; }
+      #hand-north, #hand-west, #hand-east { height: 40px; }
+      #hand-south .card { margin-left: -14px !important; }
+      #hand-north .card, #hand-west .card, #hand-east .card { margin-left: -26px !important; }
+      #trump-card-display { width: 38px; height: 57px; }
+      #trick-area { width: 120px; height: 120px; }
+      #zone-west { left: 5px; }
+      #zone-east { right: 5px; }
+      .banner { font-size: 11px; padding: 4px 10px; }
+      .btn { padding: 4px 10px; font-size: 10px; }
+      #trump-indicator { font-size: 11px; padding: 3px 8px; }
+      .score-title { font-size: 9px; }
+      .score-val { font-size: 13px; }
+      #historial-bazas { width: 100px; font-size: 8px; max-height: 80px; padding: 4px 8px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Debug Panel -->
+  <div id="debug-panel"></div>
+
+  <div id="header-bar">
+    <div class="team-score">
+      <span class="score-title">Tu Pareja (Norte + Tú)</span>
+      <span class="score-val" id="score-team-0">0 pts</span>
+      <span class="global-games" id="games-team-0">Partidas: 0</span>
+      <span class="set-progress" id="set-team-0">Sets: 0/3</span>
+    </div>
+
+    <div id="trump-indicator">
+      <span>TRIUNFO:</span>
+      <span id="trump-name" style="color: var(--accent-gold); text-transform: uppercase;">--</span>
+      <span id="cartas-restantes" style="font-size: 11px; color: #aaa;"></span>
+      <span id="mano-indicator" style="font-size: 11px; color: #3498db; margin-left: 5px;"></span>
+    </div>
+
+    <div class="team-score">
+      <span class="score-title">Rival (Este + Oeste)</span>
+      <span class="score-val" id="score-team-1">0 pts</span>
+      <span class="global-games" id="games-team-1">Partidas: 0</span>
+      <span class="set-progress" id="set-team-1">Sets: 0/3</span>
+    </div>
+  </div>
+
+  <div id="table">
+    <div id="announcements">
+      <div id="banner-msg" class="banner">¡20 EN COPAS!</div>
+    </div>
+
+    <div id="trump-area">
+      <div class="trump-title-tag">Triunfo</div>
+      <div id="trump-card-display"></div>
+    </div>
+
+    <div id="trick-area"></div>
+
+    <div id="historial-bazas">
+      <div style="color: var(--accent-gold); font-weight: bold; margin-bottom: 4px; font-size: 11px;">
+        📊 Últimas Bazas
+      </div>
+      <div id="historial-contenido"></div>
+    </div>
+
+    <div class="player-zone" id="zone-north">
+      <div class="player-label" id="label-2">Bot Norte (Socio)</div>
+      <div class="hand" id="hand-2"></div>
+    </div>
+
+    <div class="player-zone" id="zone-west">
+      <div class="player-label" id="label-3">Bot Oeste</div>
+      <div class="hand" id="hand-3"></div>
+    </div>
+
+    <div class="player-zone" id="zone-east">
+      <div class="player-label" id="label-1">Bot Este</div>
+      <div class="hand" id="hand-1"></div>
+    </div>
+
+    <div class="player-zone" id="zone-south">
+      <div class="hand" id="hand-0"></div>
+      <div class="player-label" id="label-0">Tú (Jugador)</div>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button class="btn" id="btn-repartir" onclick="iniciarNuevaMano()">Repartir Cartas</button>
+    <button class="btn btn-green" id="btn-cambiar" style="display: none;" onclick="ejecutarCambioTriunfoHumano()">🔄 Cambiar Triunfo (7/2)</button>
+    <button class="btn btn-blue" onclick="mostrarEstadisticas()">📊 Estadísticas</button>
+    <button class="btn" onclick="guardarPartida()">💾 Guardar</button>
+    <button class="btn" onclick="cargarPartida()">📂 Cargar</button>
+    <button class="btn" onclick="toggleDebug()">🐞 Debug</button>
+  </div>
+
+  <div id="game-modal">
+    <div class="modal-box">
+      <h2 id="modal-title">¡Fin de la Mano!</h2>
+      <table class="score-table">
+        <thead>
+          <tr><th>Concepto</th><th>Tus Pts</th><th>Rival Pts</th></tr>
+        </thead>
+        <tbody id="modal-table-body"></tbody>
+      </table>
+      <div class="modal-buttons">
+        <button class="btn" onclick="cerrarModalEIniciar()">Jugar Otra Mano</button>
+        <button class="btn btn-green" id="btn-reiniciar-set" style="display:none;" onclick="reiniciarSet()">🔄 Reiniciar Set</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="stats-modal">
+    <div class="stats-box">
+      <h2>📊 Estadísticas de la Sesión</h2>
+      <div id="stats-content">
+        <div class="stat-item"><span>Partidas Jugadas</span><span id="stat-partidas">0</span></div>
+        <div class="stat-item"><span>Sets Ganados (Tu Pareja)</span><span id="stat-sets0">0</span></div>
+        <div class="stat-item"><span>Sets Ganados (Rival)</span><span id="stat-sets1">0</span></div>
+        <div class="stat-item"><span>Total Puntos (Tu Pareja)</span><span id="stat-puntos0">0</span></div>
+        <div class="stat-item"><span>Total Puntos (Rival)</span><span id="stat-puntos1">0</span></div>
+        <div class="stat-item"><span>Racha de Victorias</span><span id="stat-racha">0</span></div>
+        <div class="stat-item"><span>Mejor Puntuación</span><span id="stat-mejor">0</span></div>
+        <div class="stat-item"><span>Promedio de Puntos</span><span id="stat-promedio">0</span></div>
+      </div>
+      <div style="text-align: center; margin-top: 15px;">
+        <button class="btn" onclick="cerrarEstadisticas()">Cerrar</button>
+        <button class="btn btn-green" onclick="reiniciarEstadisticas()">🔄 Reiniciar Estadísticas</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============ CONFIGURACIÓN DE IMÁGENES ============
+    let debugMode = false;
+
+    function toggleDebug() {
+      debugMode = !debugMode;
+      document.getElementById('debug-panel').style.display = debugMode ? 'block' : 'none';
+      if (debugMode) {
+        document.getElementById('debug-panel').innerHTML = '🐞 Debug activado<br>Esperando cartas...';
+      }
+    }
+
+    function logDebug(msg) {
+      if (debugMode) {
+        const panel = document.getElementById('debug-panel');
+        panel.innerHTML += `<br>${msg}`;
+        panel.scrollTop = panel.scrollHeight;
+      }
+    }
+
+    // Función para obtener la ruta de la imagen - FORMATO: 1-bastos.svg
+    function getCardImagePath(palo, valor) {
+      // Mapeo de nombres de palos
+      const nombrePalo = {
+        'oros': 'oros',
+        'copas': 'copas',
+        'espadas': 'espadas',
+        'bastos': 'bastos'
+      };
+      
+      // Formato: cards/1-bastos.svg
+      return `cards/${valor}-${nombrePalo[palo]}.svg`;
+    }
+
+    // ============ PRUEBA DE CARGA DE IMÁGENES ============
+    function probarCargaImagen() {
+      const rutasPrueba = [
+        'cards/1-bastos.svg',
+        'cards/1-oros.svg',
+        'cards/1-copas.svg',
+        'cards/1-espadas.svg'
+      ];
+      
+      logDebug('🔍 Probando carga de imágenes...');
+      
+      rutasPrueba.forEach(ruta => {
+        const img = new Image();
+        img.onload = function() {
+          logDebug(`✅ ${ruta} - CARGADA`);
+        };
+        img.onerror = function() {
+          logDebug(`❌ ${ruta} - NO ENCONTRADA`);
+        };
+        img.src = ruta;
+      });
+    }
+
+    // ============ SONIDOS ============
+    const audioCtx = new(window.AudioContext || window.webkitAudioContext)();
+
+    function playSound(type) {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+
+      const now = audioCtx.currentTime;
+      if (type === 'slide') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(40, now + 0.08);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'play') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(300, now);
+        osc.frequency.exponentialRampToValueAtTime(100, now + 0.12);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.start(now);
+        osc.stop(now + 0.12);
+      } else if (type === 'win') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.setValueAtTime(554, now + 0.1);
+        osc.frequency.setValueAtTime(659, now + 0.2);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+        osc.start(now);
+        osc.stop(now + 0.35);
+      } else if (type === 'cante') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(523, now);
+        osc.frequency.setValueAtTime(659, now + 0.15);
+        osc.frequency.setValueAtTime(783, now + 0.3);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } else if (type === 'swap') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(350, now);
+        osc.frequency.exponentialRampToValueAtTime(700, now + 0.15);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      } else if (type === 'set') {
+        [523, 659, 784, 1047].forEach((freq, i) => {
+          const osc2 = audioCtx.createOscillator();
+          const gain2 = audioCtx.createGain();
+          osc2.connect(gain2);
+          gain2.connect(audioCtx.destination);
+          osc2.type = 'square';
+          osc2.frequency.value = freq;
+          gain2.gain.setValueAtTime(0.15, now + i * 0.15);
+          gain2.gain.exponentialRampToValueAtTime(0.01, now + i * 0.15 + 0.1);
+          osc2.start(now + i * 0.15);
+          osc2.stop(now + i * 0.15 + 0.1);
+        });
+      }
+    }
+
+    // ============ MOTOR DEL JUEGO ============
+    class TuteEngine {
+      constructor() {
+        this.palos = ['oros', 'copas', 'espadas', 'bastos'];
+        this.valores = [
+          { id: 1, nombre: 'As', puntos: 11, fuerza: 10 },
+          { id: 3, nombre: 'Tres', puntos: 10, fuerza: 9 },
+          { id: 12, nombre: 'Rey', puntos: 4, fuerza: 8 },
+          { id: 11, nombre: 'Caballo', puntos: 3, fuerza: 7 },
+          { id: 10, nombre: 'Sota', puntos: 2, fuerza: 6 },
+          { id: 7, nombre: 'Siete', puntos: 0, fuerza: 5 },
+          { id: 6, nombre: 'Seis', puntos: 0, fuerza: 4 },
+          { id: 5, nombre: 'Cinco', puntos: 0, fuerza: 3 },
+          { id: 4, nombre: 'Cuatro', puntos: 0, fuerza: 2 },
+          { id: 2, nombre: 'Dos', puntos: 0, fuerza: 1 }
+        ];
+
+        this.jugadores = [
+          { id: 0, nombre: 'Tú', pareja: 0, mano: [], cantesHechos: [] },
+          { id: 1, nombre: 'Bot Este', pareja: 1, mano: [], cantesHechos: [] },
+          { id: 2, nombre: 'Bot Norte (Socio)', pareja: 0, mano: [], cantesHechos: [] },
+          { id: 3, nombre: 'Bot Oeste', pareja: 1, mano: [], cantesHechos: [] }
+        ];
+
+        this.puntosBazas = [0, 0];
+        this.puntosCantes = [0, 0];
+        this.diezUltimas = [0, 0];
+        this.partidasGanadas = [0, 0];
+        this.setsGanados = [0, 0];
+        this.objetivoSets = 3;
+        this.historialPuntos = [];
+
+        this.triunfo = null;
+        this.cartaTriunfo = null;
+        this.turnoActual = 0;
+        this.bazaActual = [];
+        this.tuteDeclarado = null;
+
+        this.manoActual = 0;
+        this.primerJugadorMano = 0;
+
+        this.estadisticas = {
+          partidasJugadas: 0,
+          totalPuntos0: 0,
+          totalPuntos1: 0,
+          rachaVictorias: 0,
+          mejorPuntuacion: 0,
+          rachaMaxima: 0
+        };
+      }
+
+      obtenerSiguienteSalida() {
+        return (this.manoActual + 1) % 4;
+      }
+
+      avanzarSalida() {
+        this.manoActual = this.obtenerSiguienteSalida();
+        this.primerJugadorMano = this.manoActual;
+        return this.manoActual;
+      }
+
+      iniciarPartida() {
+        const baraja = [];
+        this.palos.forEach(palo => {
+          this.valores.forEach(v => {
+            baraja.push({ palo, ...v, idUnico: `${v.id}_${palo}` });
+          });
+        });
+
+        for (let i = baraja.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [baraja[i], baraja[j]] = [baraja[j], baraja[i]];
+        }
+
+        this.jugadores.forEach((j, idx) => {
+          j.mano = baraja.slice(idx * 10, (idx + 1) * 10);
+          j.cantesHechos = [];
+        });
+
+        this.cartaTriunfo = baraja[39];
+        this.triunfo = this.cartaTriunfo.palo;
+        this.turnoActual = this.primerJugadorMano;
+        this.bazaActual = [];
+        this.puntosBazas = [0, 0];
+        this.puntosCantes = [0, 0];
+        this.diezUltimas = [0, 0];
+        this.tuteDeclarado = null;
+      }
+
+      obtenerCartasLegales(jugadorIdx) {
+        const mano = this.jugadores[jugadorIdx].mano;
+        if (this.bazaActual.length === 0) return [...mano];
+
+        const cartaSalida = this.bazaActual[0].carta;
+        const paloSalida = cartaSalida.palo;
+
+        const ganadoraActual = this.evaluarGanadorTemporal();
+        const vaGanandoCompanero = ganadoraActual && (ganadoraActual.jugadorIdx % 2 === jugadorIdx % 2);
+
+        const cartasPaloSalida = mano.filter(c => c.palo === paloSalida);
+        const cartasTriunfo = mano.filter(c => c.palo === this.triunfo);
+
+        const cartaMasAltaSalida = this.bazaActual
+          .filter(b => b.carta.palo === paloSalida)
+          .reduce((max, b) => (b.carta.fuerza > max.fuerza ? b.carta : max), { fuerza: -1 });
+
+        const cartaMasAltaTriunfo = this.bazaActual
+          .filter(b => b.carta.palo === this.triunfo)
+          .reduce((max, b) => (b.carta.fuerza > max.fuerza ? b.carta : max), { fuerza: -1 });
+
+        if (cartasPaloSalida.length > 0) {
+          const cartasSuperiores = cartasPaloSalida.filter(c => c.fuerza > cartaMasAltaSalida.fuerza);
+          if (cartasSuperiores.length > 0) return cartasSuperiores;
+          return cartasPaloSalida;
+        }
+
+        if (cartasTriunfo.length > 0) {
+          if (vaGanandoCompanero) return [...mano];
+
+          if (cartaMasAltaTriunfo.fuerza > -1) {
+            const triunfosSuperiores = cartasTriunfo.filter(c => c.fuerza > cartaMasAltaTriunfo.fuerza);
+            if (triunfosSuperiores.length > 0) return triunfosSuperiores;
+            return [...mano];
+          } else {
+            return cartasTriunfo;
+          }
+        }
+
+        return [...mano];
+      }
+
+      evaluarGanadorTemporal() {
+        if (this.bazaActual.length === 0) return null;
+        const paloSalida = this.bazaActual[0].carta.palo;
+        let mejorLanzamiento = this.bazaActual[0];
+
+        for (let i = 1; i < this.bazaActual.length; i++) {
+          const jugada = this.bazaActual[i];
+          const actual = jugada.carta;
+          const mejor = mejorLanzamiento.carta;
+
+          if (actual.palo === this.triunfo && mejor.palo !== this.triunfo) {
+            mejorLanzamiento = jugada;
+          } else if (actual.palo === mejor.palo && actual.fuerza > mejor.fuerza) {
+            mejorLanzamiento = jugada;
+          }
+        }
+        return mejorLanzamiento;
+      }
+
+      puedesCambiarTriunfo(jugadorIdx) {
+        if (!this.cartaTriunfo) return false;
+        const jugador = this.jugadores[jugadorIdx];
+        const cartaMesa = this.cartaTriunfo;
+
+        const esAlta = [1, 3, 12, 11, 10].includes(cartaMesa.id);
+        const idBuscado = esAlta ? 7 : 2;
+
+        return jugador.mano.some(c => c.palo === this.triunfo && c.id === idBuscado);
+      }
+
+      cambiarTriunfo(jugadorIdx) {
+        if (!this.puedesCambiarTriunfo(jugadorIdx)) return false;
+
+        const jugador = this.jugadores[jugadorIdx];
+        const esAlta = [1, 3, 12, 11, 10].includes(this.cartaTriunfo.id);
+        const idBuscado = esAlta ? 7 : 2;
+
+        const idxCartaMano = jugador.mano.findIndex(c => c.palo === this.triunfo && c.id === idBuscado);
+        if (idxCartaMano === -1) return false;
+
+        const cartaCambio = jugador.mano[idxCartaMano];
+        jugador.mano[idxCartaMano] = this.cartaTriunfo;
+        this.cartaTriunfo = cartaCambio;
+
+        return true;
+      }
+
+      jugarCarta(jugadorIdx, carta) {
+        const jugador = this.jugadores[jugadorIdx];
+        jugador.mano = jugador.mano.filter(c => c.idUnico !== carta.idUnico);
+        this.bazaActual.push({ jugadorIdx, carta });
+
+        if (this.bazaActual.length === 4) {
+          return this.resolverBaza();
+        } else {
+          this.turnoActual = (this.turnoActual + 1) % 4;
+          return { estado: 'EN_PROGRESO' };
+        }
+      }
+
+      resolverBaza() {
+        const ganador = this.evaluarGanadorTemporal();
+        const jugadorGanador = this.jugadores[ganador.jugadorIdx];
+        const parejaGanadora = jugadorGanador.pareja;
+
+        const puntosBaza = this.bazaActual.reduce((acc, b) => acc + b.carta.puntos, 0);
+        this.puntosBazas[parejaGanadora] += puntosBaza;
+
+        const canteRealizado = this.procesarCanteParaGanador(jugadorGanador);
+        this.turnoActual = ganador.jugadorIdx;
+
+        const finMano = jugadorGanador.mano.length === 0;
+        if (finMano) {
+          this.diezUltimas[parejaGanadora] = 10;
+        }
+
+        this.bazaActual = [];
+
+        return {
+          estado: (finMano || this.tuteDeclarado) ? 'FIN_MANO' : 'BAZA_COMPLETADA',
+          ganadorBaza: ganador.jugadorIdx,
+          puntosBaza,
+          cante: canteRealizado,
+          tute: this.tuteDeclarado
+        };
+      }
+
+      evaluarCantesDisponibles(jugador) {
+        const cantes = [];
+
+        const reyes = jugador.mano.filter(c => c.id === 12);
+        if (reyes.length === 4 && !jugador.cantesHechos.includes('TUTE_REYES')) {
+          cantes.push({ tipo: 'TUTE_REYES', nombre: '¡TUTE DE REYES!', puntos: 121, palo: 'todos' });
+        }
+
+        const caballos = jugador.mano.filter(c => c.id === 11);
+        if (caballos.length === 4 && !jugador.cantesHechos.includes('TUTE_CABALLOS')) {
+          cantes.push({ tipo: 'TUTE_CABALLOS', nombre: '¡TUTE DE CABALLOS!', puntos: 121, palo: 'todos' });
+        }
+
+        const tieneReyTriunfo = jugador.mano.some(c => c.palo === this.triunfo && c.id === 12);
+        const tieneCaballoTriunfo = jugador.mano.some(c => c.palo === this.triunfo && c.id === 11);
+        if (tieneReyTriunfo && tieneCaballoTriunfo && !jugador.cantesHechos.includes(this.triunfo)) {
+          cantes.push({ tipo: '40', nombre: `40 en ${this.triunfo.toUpperCase()}`, puntos: 40, palo: this.triunfo });
+        }
+
+        this.palos.forEach(palo => {
+          if (palo !== this.triunfo && !jugador.cantesHechos.includes(palo)) {
+            const tieneRey = jugador.mano.some(c => c.palo === palo && c.id === 12);
+            const tieneCaballo = jugador.mano.some(c => c.palo === palo && c.id === 11);
+            if (tieneRey && tieneCaballo) {
+              cantes.push({ tipo: '20', nombre: `20 en ${palo.toUpperCase()}`, puntos: 20, palo: palo });
+            }
+          }
+        });
+
+        return cantes;
+      }
+
+      procesarCanteParaGanador(jugador) {
+        const cantesDisponibles = this.evaluarCantesDisponibles(jugador);
+        if (cantesDisponibles.length === 0) return null;
+
+        cantesDisponibles.sort((a, b) => b.puntos - a.puntos);
+        const canteElegido = cantesDisponibles[0];
+
+        jugador.cantesHechos.push(canteElegido.palo !== 'todos' ? canteElegido.palo : canteElegido.tipo);
+        this.puntosCantes[jugador.pareja] += canteElegido.puntos;
+
+        if (canteElegido.tipo === 'TUTE_REYES' || canteElegido.tipo === 'TUTE_CABALLOS') {
+          this.tuteDeclarado = { jugador: jugador.nombre, pareja: jugador.pareja, mensaje: canteElegido.nombre };
+        }
+
+        return { ...canteElegido, jugador: jugador.nombre };
+      }
+
+      decidirCartaBot(botIdx) {
+        const cartasLegales = this.obtenerCartasLegales(botIdx);
+        if (cartasLegales.length === 1) return cartasLegales[0];
+
+        const ganadoraTemporal = this.bazaActual.length > 0 ? this.evaluarGanadorTemporal() : null;
+        const vaGanandoSocio = ganadoraTemporal && (ganadoraTemporal.jugadorIdx % 2 === botIdx % 2);
+
+        if (vaGanandoSocio) {
+          const cartasConPuntos = cartasLegales.filter(c => c.puntos > 0);
+          if (cartasConPuntos.length > 0) {
+            return cartasConPuntos.sort((a, b) => b.puntos - a.puntos)[0];
+          }
+        }
+        return cartasLegales.sort((a, b) => a.fuerza - b.fuerza)[0];
+      }
+
+      obtenerTotales() {
+        const p0 = this.puntosBazas[0] + this.puntosCantes[0] + this.diezUltimas[0];
+        const p1 = this.puntosBazas[1] + this.puntosCantes[1] + this.diezUltimas[1];
+        return [p0, p1];
+      }
+
+      obtenerCartasRestantes() {
+        return this.jugadores.reduce((acc, j) => acc + j.mano.length, 0);
+      }
+    }
+
+    // ============ INTERFAZ GRÁFICA ============
+    const juego = new TuteEngine();
+    let animando = false;
+
+    function obtenerSimboloPalo(palo) {
+      switch (palo) {
+        case 'oros': return '🟡';
+        case 'copas': return '🍷';
+        case 'espadas': return '⚔️';
+        case 'bastos': return '🪵';
+        default: return '';
+      }
+    }
+
+    // ============ CREACIÓN DE CARTAS ============
+    function crearElementoCarta(carta, esReverso = false) {
+      const el = document.createElement('div');
+      el.className = 'card' + (esReverso ? ' card-back' : '');
+      el.dataset.idUnico = carta ? carta.idUnico : '';
+
+      if (carta && !esReverso) {
+        const imgUrl = getCardImagePath(carta.palo, carta.id);
+        
+        // Log para debug
+        logDebug(`📄 Cargando: ${imgUrl}`);
+        
+        // Intentar cargar la imagen
+        const img = new Image();
+        img.onload = function() {
+          logDebug(`✅ ${imgUrl} - CARGADA`);
+          el.style.backgroundImage = `url('${imgUrl}')`;
+          el.style.backgroundSize = 'contain';
+          el.style.backgroundRepeat = 'no-repeat';
+          el.style.backgroundPosition = 'center';
+          el.style.backgroundColor = 'transparent';
+        };
+        img.onerror = function() {
+          logDebug(`❌ ${imgUrl} - NO ENCONTRADA (usando fallback)`);
+          // Fallback: mostrar texto
+          el.style.backgroundImage = 'none';
+          el.classList.add('card-fallback');
+          if (carta.palo === 'oros' || carta.palo === 'copas') el.classList.add('rojo');
+          el.innerHTML = `
+            <div style="font-size: 12px; font-weight: bold;">${carta.nombre}</div>
+            <div style="font-size: 24px;">${obtenerSimboloPalo(carta.palo)}</div>
+            <div style="font-size: 10px;">${carta.palo}</div>
+          `;
+        };
+        img.src = imgUrl;
+        
+        // Si la imagen ya está en caché
+        if (img.complete) {
+          if (img.naturalWidth > 0) {
+            el.style.backgroundImage = `url('${imgUrl}')`;
+            el.style.backgroundSize = 'contain';
+            el.style.backgroundRepeat = 'no-repeat';
+            el.style.backgroundPosition = 'center';
+            el.style.backgroundColor = 'transparent';
+            logDebug(`✅ ${imgUrl} - CARGADA (caché)`);
+          } else {
+            img.onerror();
+          }
+        }
+      }
+      return el;
+    }
+
+    // ============ FUNCIONES DEL JUEGO ============
+    function actualizarMarcador() {
+      const totales = juego.obtenerTotales();
+      document.getElementById('score-team-0').innerText = `${totales[0]} pts`;
+      document.getElementById('score-team-1').innerText = `${totales[1]} pts`;
+      document.getElementById('games-team-0').innerText = `Partidas: ${juego.partidasGanadas[0]}`;
+      document.getElementById('games-team-1').innerText = `Partidas: ${juego.partidasGanadas[1]}`;
+      document.getElementById('set-team-0').innerText = `Sets: ${juego.setsGanados[0]}/${juego.objetivoSets}`;
+      document.getElementById('set-team-1').innerText = `Sets: ${juego.setsGanados[1]}/${juego.objetivoSets}`;
+      document.getElementById('trump-name').innerText = juego.triunfo || '--';
+
+      const restantes = juego.obtenerCartasRestantes();
+      document.getElementById('cartas-restantes').innerText = `📦 ${restantes} cartas`;
+
+      const nombres = ['Tú', 'Este', 'Norte', 'Oeste'];
+      document.getElementById('mano-indicator').innerHTML = `🎯 Sale: <strong>${nombres[juego.primerJugadorMano]}</strong>`;
+
+      for (let i = 0; i < 4; i++) {
+        const lbl = document.getElementById(`label-${i}`);
+        lbl.classList.remove('active-turn', 'first-player');
+        
+        if (i === juego.turnoActual) {
+          lbl.classList.add('active-turn');
+        }
+        if (i === juego.primerJugadorMano && juego.bazaActual.length === 0) {
+          lbl.classList.add('first-player');
+        }
+      }
+
+      const btnCambiar = document.getElementById('btn-cambiar');
+      if (juego.turnoActual === 0 && juego.puedesCambiarTriunfo(0) && !animando) {
+        btnCambiar.style.display = 'inline-block';
+      } else {
+        btnCambiar.style.display = 'none';
+      }
+    }
+
+    function actualizarHistorial(ganadorIdx, puntos) {
+      const historial = document.getElementById('historial-contenido');
+      const entry = document.createElement('div');
+      entry.className = 'historial-entry';
+      const nombre = juego.jugadores[ganadorIdx].nombre;
+      const color = ganadorIdx % 2 === 0 ? '#27ae60' : '#e74c3c';
+      entry.innerHTML = `
+        <span style="color: ${color}">${nombre}</span>
+        <span style="float: right; color: var(--accent-gold);">${puntos}pts</span>
+      `;
+      historial.prepend(entry);
+
+      while (historial.children.length > 8) {
+        historial.removeChild(historial.lastChild);
+      }
+    }
+
+    function iniciarNuevaMano() {
+      if (animando) return;
+      document.getElementById('btn-repartir').style.display = 'none';
+
+      if (juego.setsGanados[0] >= juego.objetivoSets || juego.setsGanados[1] >= juego.objetivoSets) {
+        mostrarModalFinSet();
+        return;
+      }
+
+      if (juego.partidasGanadas[0] + juego.partidasGanadas[1] > 0) {
+        juego.avanzarSalida();
+      } else {
+        juego.primerJugadorMano = 0;
+        juego.manoActual = 0;
+      }
+
+      juego.iniciarPartida();
+      actualizarMarcador();
+
+      document.querySelectorAll('.hand, #trick-area, #trump-card-display').forEach(el => el.innerHTML = '');
+
+      renderizarTriunfoMesa();
+
+      animando = true;
+      const timeline = gsap.timeline({
+        onComplete: () => {
+          animando = false;
+          renderizarManos();
+          procesarTurno();
+        }
+      });
+
+      for (let r = 0; r < 10; r++) {
+        for (let jIdx = 0; jIdx < 4; jIdx++) {
+          timeline.to({}, {
+            duration: 0.04,
+            onStart: () => playSound('slide')
+          });
+        }
+      }
+
+      const nombres = ['Tú', 'Este', 'Norte', 'Oeste'];
+      mostrarAnuncio(`🎯 ${nombres[juego.primerJugadorMano]} comienza la mano`);
+      
+      // Probar carga de imágenes al iniciar
+      if (debugMode) probarCargaImagen();
+    }
+
+    function renderizarTriunfoMesa() {
+      const display = document.getElementById('trump-card-display');
+      display.innerHTML = '';
+      if (juego.cartaTriunfo) {
+        const trumpEl = crearElementoCarta(juego.cartaTriunfo, false);
+        display.appendChild(trumpEl);
+      }
+    }
+
+    function renderizarManos() {
+      const handSouth = document.getElementById('hand-0');
+      handSouth.innerHTML = '';
+
+      const ordenPalos = { 'oros': 1, 'copas': 2, 'espadas': 3, 'bastos': 4 };
+      juego.jugadores[0].mano.sort((a, b) => {
+        if (ordenPalos[a.palo] !== ordenPalos[b.palo]) {
+          return ordenPalos[a.palo] - ordenPalos[b.palo];
+        }
+        return b.fuerza - a.fuerza;
+      });
+
+      const cartasLegales = (juego.turnoActual === 0) ? juego.obtenerCartasLegales(0) : [];
+
+      juego.jugadores[0].mano.forEach((carta, idx) => {
+        const cardEl = crearElementoCarta(carta, false);
+        const esLegal = cartasLegales.some(c => c.idUnico === carta.idUnico);
+
+        cardEl.style.position = 'relative';
+        cardEl.style.marginLeft = idx === 0 ? '0px' : '-25px';
+
+        if (juego.turnoActual === 0) {
+          if (esLegal) {
+            cardEl.classList.add('playable');
+            cardEl.onclick = () => ejecutarJugadaHumano(carta);
+          } else {
+            cardEl.classList.add('disabled');
+          }
+        }
+
+        handSouth.appendChild(cardEl);
+      });
+
+      [1, 2, 3].forEach(bIdx => {
+        const handEl = document.getElementById(`hand-${bIdx}`);
+        handEl.innerHTML = '';
+        juego.jugadores[bIdx].mano.forEach((_, idx) => {
+          const cardEl = crearElementoCarta(null, true);
+          cardEl.style.position = 'relative';
+          cardEl.style.marginLeft = idx === 0 ? '0px' : '-45px';
+          handEl.appendChild(cardEl);
+        });
+      });
+    }
+
+    function ejecutarCambioTriunfoHumano() {
+      if (animando || juego.turnoActual !== 0) return;
+      if (juego.cambiarTriunfo(0)) {
+        playSound('swap');
+        mostrarAnuncio('¡Has cambiado el triunfo con el 7/2!');
+        renderizarTriunfoMesa();
+        renderizarManos();
+        actualizarMarcador();
+      }
+    }
+
+    function procesarTurno() {
+      actualizarMarcador();
+
+      if (juego.turnoActual === 0) {
+        renderizarManos();
+      } else {
+        renderizarManos();
+        animando = true;
+        setTimeout(() => {
+          const botIdx = juego.turnoActual;
+
+          if (juego.puedesCambiarTriunfo(botIdx)) {
+            juego.cambiarTriunfo(botIdx);
+            playSound('swap');
+            mostrarAnuncio(`¡${juego.jugadores[botIdx].nombre} cambia el triunfo!`);
+            renderizarTriunfoMesa();
+          }
+
+          const cartaElegida = juego.decidirCartaBot(botIdx);
+          ejecutarJugada(botIdx, cartaElegida);
+        }, 700);
+      }
+    }
+
+    function ejecutarJugadaHumano(carta) {
+      if (animando || juego.turnoActual !== 0) return;
+      ejecutarJugada(0, carta);
+    }
+
+    function ejecutarJugada(jugadorIdx, carta) {
+      animando = true;
+      playSound('play');
+
+      const trickArea = document.getElementById('trick-area');
+      const cardEl = crearElementoCarta(carta, false);
+      cardEl.style.position = 'absolute';
+
+      const posMap = {
+        0: { top: '110px', left: '75px' },
+        1: { top: '60px', left: '130px' },
+        2: { top: '10px', left: '75px' },
+        3: { top: '60px', left: '20px' }
+      };
+
+      cardEl.style.top = posMap[jugadorIdx].top;
+      cardEl.style.left = posMap[jugadorIdx].left;
+      trickArea.appendChild(cardEl);
+
+      gsap.from(cardEl, { scale: 1.3, duration: 0.2, ease: "power1.out" });
+
+      const resultado = juego.jugarCarta(jugadorIdx, carta);
+
+      setTimeout(() => {
+        if (resultado.estado === 'EN_PROGRESO') {
+          animando = false;
+          procesarTurno();
+        } else {
+          finalizarBaza(resultado);
+        }
+      }, 500);
+    }
+
+    function finalizarBaza(resultado) {
+      playSound('win');
+
+      if (resultado.cante) {
+        mostrarAnuncio(`${resultado.cante.nombre} (${resultado.cante.jugador})`);
+        playSound('cante');
+      }
+
+      if (resultado.tute) {
+        mostrarAnuncio(`${resultado.tute.mensaje} por ${resultado.tute.jugador}`);
+      }
+
+      const winnerIdx = resultado.ganadorBaza;
+      actualizarHistorial(winnerIdx, resultado.puntosBaza);
+
+      const targetLabels = {
+        0: { y: 200, x: 0 },
+        1: { y: 0, x: 300 },
+        2: { y: -200, x: 0 },
+        3: { y: 0, x: -300 }
+      };
+
+      gsap.to('#trick-area .card', {
+        duration: 0.5,
+        x: targetLabels[winnerIdx].x,
+        y: targetLabels[winnerIdx].y,
+        opacity: 0,
+        scale: 0.5,
+        onComplete: () => {
+          document.getElementById('trick-area').innerHTML = '';
+          actualizarMarcador();
+
+          if (resultado.estado === 'FIN_MANO') {
+            mostrarModalFinPartida();
+          } else {
+            animando = false;
+            procesarTurno();
+          }
+        }
+      });
+    }
+
+    function mostrarAnuncio(texto) {
+      const banner = document.getElementById('banner-msg');
+      banner.innerText = texto;
+      gsap.timeline()
+        .to(banner, { opacity: 1, scale: 1, duration: 0.3, ease: 'back.out' })
+        .to(banner, { opacity: 0, scale: 0.5, duration: 0.3, delay: 2.0 });
+    }
+
+    function mostrarModalFinPartida() {
+      const modal = document.getElementById('game-modal');
+      const tbody = document.getElementById('modal-table-body');
+
+      const pBazas = juego.puntosBazas;
+      const pCantes = juego.puntosCantes;
+      const pUltimas = juego.diezUltimas;
+      const totales = juego.obtenerTotales();
+
+      juego.estadisticas.partidasJugadas++;
+      juego.estadisticas.totalPuntos0 += totales[0];
+      juego.estadisticas.totalPuntos1 += totales[1];
+
+      let setGanado = false;
+
+      if (totales[0] > totales[1]) {
+        juego.partidasGanadas[0]++;
+        juego.estadisticas.rachaVictorias = juego.estadisticas.rachaVictorias > 0 ?
+          juego.estadisticas.rachaVictorias + 1 : 1;
+        if (juego.estadisticas.rachaVictorias > juego.estadisticas.rachaMaxima) {
+          juego.estadisticas.rachaMaxima = juego.estadisticas.rachaVictorias;
+        }
+      } else if (totales[1] > totales[0]) {
+        juego.partidasGanadas[1]++;
+        juego.estadisticas.rachaVictorias = juego.estadisticas.rachaVictorias < 0 ?
+          juego.estadisticas.rachaVictorias - 1 : -1;
+      } else {
+        juego.estadisticas.rachaVictorias = 0;
+      }
+
+      if (Math.max(totales[0], totales[1]) > juego.estadisticas.mejorPuntuacion) {
+        juego.estadisticas.mejorPuntuacion = Math.max(totales[0], totales[1]);
+      }
+
+      if (juego.partidasGanadas[0] >= juego.objetivoSets) {
+        juego.setsGanados[0]++;
+        setGanado = true;
+        juego.partidasGanadas = [0, 0];
+      } else if (juego.partidasGanadas[1] >= juego.objetivoSets) {
+        juego.setsGanados[1]++;
+        setGanado = true;
+        juego.partidasGanadas = [0, 0];
+      }
+
+      let titleText = totales[0] > totales[1] ? '¡VICTORIA DE TU PAREJA!' : (totales[1] > totales[0] ? 'GANA LA PAREJA RIVAL' :
+        '¡EMPATE!');
+      if (juego.tuteDeclarado) {
+        titleText = `¡VICTORIA POR TUTE! (${juego.tuteDeclarado.jugador})`;
+      }
+
+      if (setGanado) {
+        const ganadorSet = juego.setsGanados[0] > juego.setsGanados[1] ? 'TU PAREJA' : 'LA PAREJA RIVAL';
+        titleText = `🏆 ¡${ganadorSet} GANA EL SET! 🏆`;
+        playSound('set');
+        document.getElementById('btn-reiniciar-set').style.display = 'inline-block';
+      } else {
+        document.getElementById('btn-reiniciar-set').style.display = 'none';
+      }
+
+      document.getElementById('modal-title').innerText = titleText;
+
+      const setProgress = `
+        <tr style="border-top: 2px solid var(--accent-gold);">
+          <td><strong>SETS</strong></td>
+          <td><strong>${juego.setsGanados[0]}</strong></td>
+          <td><strong>${juego.setsGanados[1]}</strong></td>
+        </tr>
+        <tr>
+          <td><strong>PARTIDAS</strong></td>
+          <td><strong>${juego.partidasGanadas[0]}/${juego.objetivoSets}</strong></td>
+          <td><strong>${juego.partidasGanadas[1]}/${juego.objetivoSets}</strong></td>
+        </tr>
+      `;
+
+      tbody.innerHTML = `
+        <tr><td>Bazas</td><td>${pBazas[0]}</td><td>${pBazas[1]}</td></tr>
+        <tr><td>Cantes</td><td>${pCantes[0]}</td><td>${pCantes[1]}</td></tr>
+        <tr><td>10 de Últimas</td><td>${pUltimas[0]}</td><td>${pUltimas[1]}</td></tr>
+        <tr style="font-weight: bold; color: var(--accent-gold);"><td>TOTAL</td><td>${totales[0]}</td><td>${totales[1]}</td></tr>
+        ${setProgress}
+      `;
+
+      modal.style.display = 'flex';
+    }
+
+    function mostrarModalFinSet() {
+      const modal = document.getElementById('game-modal');
+      const tbody = document.getElementById('modal-table-body');
+
+      const ganador = juego.setsGanados[0] > juego.setsGanados[1] ? 'TU PAREJA' : 'LA PAREJA RIVAL';
+
+      document.getElementById('modal-title').innerHTML = `🏆 ¡${ganador} GANA EL SET! 🏆`;
+
+      tbody.innerHTML = `
+        <tr><td colspan="3"><strong>¡Fin del Set!</strong></td></tr>
+        <tr><td>Sets Ganados</td><td>${juego.setsGanados[0]}</td><td>${juego.setsGanados[1]}</td></tr>
+        <tr><td>Partidas Ganadas</td><td>${juego.partidasGanadas[0]}</td><td>${juego.partidasGanadas[1]}</td></tr>
+      `;
+
+      document.getElementById('btn-reiniciar-set').style.display = 'inline-block';
+      modal.style.display = 'flex';
+      playSound('set');
+    }
+
+    function cerrarModalEIniciar() {
+      document.getElementById('game-modal').style.display = 'none';
+      animando = false;
+
+      if (juego.setsGanados[0] >= juego.objetivoSets || juego.setsGanados[1] >= juego.objetivoSets) {
+        document.getElementById('btn-repartir').style.display = 'inline-block';
+        document.getElementById('btn-reiniciar-set').style.display = 'inline-block';
+        return;
+      }
+
+      iniciarNuevaMano();
+    }
+
+    function reiniciarSet() {
+      if (!confirm('¿Estás seguro de reiniciar el set? Se perderán todas las partidas actuales.')) return;
+
+      juego.setsGanados = [0, 0];
+      juego.partidasGanadas = [0, 0];
+      juego.estadisticas.partidasJugadas = 0;
+      juego.estadisticas.totalPuntos0 = 0;
+      juego.estadisticas.totalPuntos1 = 0;
+      juego.estadisticas.rachaVictorias = 0;
+      juego.estadisticas.mejorPuntuacion = 0;
+      juego.manoActual = 0;
+      juego.primerJugadorMano = 0;
+
+      document.getElementById('game-modal').style.display = 'none';
+      document.getElementById('btn-reiniciar-set').style.display = 'none';
+      document.getElementById('btn-repartir').style.display = 'inline-block';
+      document.getElementById('historial-contenido').innerHTML = '';
+      actualizarMarcador();
+      mostrarAnuncio('🔄 ¡Set reiniciado!');
+    }
+
+    function guardarPartida() {
+      try {
+        const estado = {
+          partidasGanadas: juego.partidasGanadas,
+          setsGanados: juego.setsGanados,
+          estadisticas: juego.estadisticas,
+          manoActual: juego.manoActual,
+          primerJugadorMano: juego.primerJugadorMano,
+          fecha: new Date().toISOString()
+        };
+        localStorage.setItem('tute-partida-guardada', JSON.stringify(estado));
+        mostrarAnuncio('💾 ¡Partida guardada correctamente!');
+      } catch (e) {
+        mostrarAnuncio('❌ Error al guardar la partida');
+        console.error(e);
+      }
+    }
+
+    function cargarPartida() {
+      try {
+        const data = localStorage.getItem('tute-partida-guardada');
+        if (!data) {
+          mostrarAnuncio('❌ No hay partida guardada');
+          return;
+        }
+
+        const estado = JSON.parse(data);
+        juego.partidasGanadas = estado.partidasGanadas || [0, 0];
+        juego.setsGanados = estado.setsGanados || [0, 0];
+        juego.estadisticas = estado.estadisticas || {
+          partidasJugadas: 0,
+          totalPuntos0: 0,
+          totalPuntos1: 0,
+          rachaVictorias: 0,
+          mejorPuntuacion: 0,
+          rachaMaxima: 0
+        };
+        juego.manoActual = estado.manoActual || 0;
+        juego.primerJugadorMano = estado.primerJugadorMano || 0;
+
+        actualizarMarcador();
+        mostrarAnuncio('📂 ¡Partida cargada correctamente!');
+        document.getElementById('btn-repartir').style.display = 'inline-block';
+      } catch (e) {
+        mostrarAnuncio('❌ Error al cargar la partida');
+        console.error(e);
+      }
+    }
+
+    function mostrarEstadisticas() {
+      const modal = document.getElementById('stats-modal');
+      const stats = juego.estadisticas;
+
+      document.getElementById('stat-partidas').textContent = stats.partidasJugadas || 0;
+      document.getElementById('stat-sets0').textContent = juego.setsGanados[0] || 0;
+      document.getElementById('stat-sets1').textContent = juego.setsGanados[1] || 0;
+      document.getElementById('stat-puntos0').textContent = stats.totalPuntos0 || 0;
+      document.getElementById('stat-puntos1').textContent = stats.totalPuntos1 || 0;
+
+      const racha = stats.rachaVictorias || 0;
+      document.getElementById('stat-racha').textContent = racha > 0 ? `+${racha}` : racha < 0 ? `${racha}` : '0';
+      document.getElementById('stat-racha').style.color = racha > 0 ? '#27ae60' : racha < 0 ? '#e74c3c' : '#aaa';
+
+      document.getElementById('stat-mejor').textContent = stats.mejorPuntuacion || 0;
+
+      const promedio = stats.partidasJugadas > 0 ?
+        Math.round((stats.totalPuntos0 + stats.totalPuntos1) / stats.partidasJugadas) :
+        0;
+      document.getElementById('stat-promedio').textContent = promedio;
+
+      modal.style.display = 'flex';
+    }
+
+    function cerrarEstadisticas() {
+      document.getElementById('stats-modal').style.display = 'none';
+    }
+
+    function reiniciarEstadisticas() {
+      if (!confirm('¿Estás seguro de reiniciar todas las estadísticas?')) return;
+
+      juego.estadisticas = {
+        partidasJugadas: 0,
+        totalPuntos0: 0,
+        totalPuntos1: 0,
+        rachaVictorias: 0,
+        mejorPuntuacion: 0,
+        rachaMaxima: 0
+      };
+      juego.setsGanados = [0, 0];
+      juego.partidasGanadas = [0, 0];
+      juego.manoActual = 0;
+      juego.primerJugadorMano = 0;
+
+      actualizarMarcador();
+      cerrarEstadisticas();
+      mostrarAnuncio('🔄 Estadísticas reiniciadas');
+    }
+
+    // Atajos de teclado
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'r' || e.key === 'R') {
+        if (!animando && document.getElementById('btn-repartir').style.display !== 'none') {
+          iniciarNuevaMano();
+        }
+      }
+      if (e.key === 'c' || e.key === 'C') {
+        ejecutarCambioTriunfoHumano();
+      }
+      if (e.key === 's' || e.key === 'S') {
+        guardarPartida();
+      }
+      if (e.key === 'l' || e.key === 'L') {
+        cargarPartida();
+      }
+      if (e.key === 'Escape') {
+        document.getElementById('game-modal').style.display = 'none';
+        document.getElementById('stats-modal').style.display = 'none';
+      }
+      if (e.key >= '1' && e.key <= '9') {
+        const idx = parseInt(e.key) - 1;
+        const cartas = document.querySelectorAll('#hand-0 .card.playable');
+        if (cartas[idx]) cartas[idx].click();
+      }
+    });
+
+    // Inicializar
+    actualizarMarcador();
+    mostrarAnuncio('🎴 ¡Bienvenido al Tute! Presiona R para repartir');
+    
+    // Activar debug automáticamente
+    setTimeout(() => {
+      toggleDebug();
+      probarCargaImagen();
+    }, 500);
+  </script>
+</body>
+</html>
